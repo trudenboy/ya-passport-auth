@@ -32,6 +32,7 @@ class TestDefaults:
         assert cfg.pinned_fingerprints is None
         assert isinstance(cfg.allowed_hosts, frozenset)
         assert "passport.yandex.ru" in cfg.allowed_hosts
+        assert "sso.passport.yandex.ru" in cfg.allowed_hosts
         assert "oauth.mobile.yandex.net" in cfg.allowed_hosts
 
     def test_user_agent_is_non_empty(self) -> None:
