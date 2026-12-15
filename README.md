@@ -22,7 +22,7 @@
 - **Async-native** — built on `aiohttp` with `asyncio.Lock`-protected
   rate limiter and connection management.
 - **Strictly typed** — `mypy --strict` clean, PEP 561 `py.typed` marker.
-- **Well tested** — 386 tests, 97 % branch coverage.
+- **Well tested** — 502 tests, 97 % branch coverage.
 
 ## Installation
 
@@ -246,10 +246,14 @@ YaPassportError
 
 ## Security
 
-- **HTTPS-only** — `_check_host()` rejects any non-`https` URL, preventing
-  protocol-downgrade attacks via redirect `Location` headers.
-- **Host allow-list** — every request is validated against a frozen set of
-  allowed Yandex hosts. Redirect targets are checked at each hop.
+- **HTTPS-only** — `_check_host()` rejects any non-`https` URL or non-default
+  HTTPS port (anything other than 443), preventing protocol-downgrade attacks
+  via redirect `Location` headers.
+- **Host allow-list** — every request and QR URL is validated against
+  `ClientConfig.is_host_allowed()` (regional Yandex domains, `ya.ru` SSO/ID,
+  and scoped `*.passport.*` / `*.sso.*` wildcards, with `.yandex.net` strictly
+  exact). Redirect targets are checked at each hop, and callers can extend the
+  list via `ClientConfig.extra_allowed_hosts`.
 - **Token redaction** — `SecretStr` hides values in `repr`/`str`/`format`;
   `RedactingFilter` scrubs OAuth headers and hex tokens from log output.
 - **No pickling** — `SecretStr` and `Credentials` block `pickle`/`copy`.

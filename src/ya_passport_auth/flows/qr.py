@@ -28,7 +28,7 @@ size caps, rate limiting, and error wrapping are automatic.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from yarl import URL
 
@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 __all__ = ["QrLoginFlow", "QrSession"]
 
 _log = get_logger("qr")
+_HTTPS_PORT: Final = 443
 
 _AM_URL = f"{PASSPORT_URL}/pwl-yandex"
 _SUBMIT_URL = f"{PASSPORT_BFF_URL}/auth/password/submit"
@@ -113,7 +114,7 @@ class QrLoginFlow:
     polling and timeout logic.
     """
 
-    __slots__ = ("_allowed_hosts", "_http", "_session")
+    __slots__ = ("_config", "_http", "_session")
 
     def __init__(
         self,
@@ -124,7 +125,7 @@ class QrLoginFlow:
     ) -> None:
         self._http = http
         self._session = session
-        self._allowed_hosts = config.allowed_hosts
+        self._config = config
 
     async def get_qr(self) -> QrSession:
         """Fetch CSRF → create QR auth session → return handle.
@@ -236,8 +237,13 @@ class QrLoginFlow:
                 f"magic/code link uses non-HTTPS scheme {parsed.scheme!r}",
                 endpoint=_MAGIC_CODE_URL,
             )
+        if parsed.port not in (None, _HTTPS_PORT):
+            raise AuthFailedError(
+                f"magic/code link uses non-default HTTPS port {parsed.port!r}",
+                endpoint=_MAGIC_CODE_URL,
+            )
         host = parsed.host
-        if host is None or host not in self._allowed_hosts:
+        if host is None or not self._config.is_host_allowed(host):
             raise AuthFailedError(
                 f"magic/code link host {host!r} is not in the allow-list",
                 endpoint=_MAGIC_CODE_URL,

@@ -255,6 +255,44 @@ class TestGetQr:
             with pytest.raises(AuthFailedError, match="non-HTTPS"):
                 await flow.get_qr()
 
+    async def test_link_with_regional_wildcard_host_succeeds(self, flow: QrLoginFlow) -> None:
+        html = (FIXTURES / "csrf_input_attr.html").read_text()
+        link = "https://sso.passport.yandex.kz/auth/magic/code/?track_id=t"
+        with aioresponses() as m:
+            m.get(_AM_URL, status=200, body=html, headers=_HTML_CT)
+            m.post(_SUBMIT_URL, status=200, payload=_submit_payload(), headers=_JSON_CT)
+            m.post(_MAGIC_CODE_URL, status=200, payload={"link": link}, headers=_JSON_CT)
+            session = await flow.get_qr()
+        assert session.qr_url == link
+
+    async def test_link_with_non_default_port_raises(self, flow: QrLoginFlow) -> None:
+        html = (FIXTURES / "csrf_input_attr.html").read_text()
+        with aioresponses() as m:
+            m.get(_AM_URL, status=200, body=html, headers=_HTML_CT)
+            m.post(_SUBMIT_URL, status=200, payload=_submit_payload(), headers=_JSON_CT)
+            m.post(
+                _MAGIC_CODE_URL,
+                status=200,
+                payload={"link": "https://passport.yandex.ru:8443/auth/magic/code/?track_id=t"},
+                headers=_JSON_CT,
+            )
+            with pytest.raises(AuthFailedError, match="non-default HTTPS port"):
+                await flow.get_qr()
+
+    async def test_link_with_disallowed_yandex_subdomain_raises(self, flow: QrLoginFlow) -> None:
+        html = (FIXTURES / "csrf_input_attr.html").read_text()
+        with aioresponses() as m:
+            m.get(_AM_URL, status=200, body=html, headers=_HTML_CT)
+            m.post(_SUBMIT_URL, status=200, payload=_submit_payload(), headers=_JSON_CT)
+            m.post(
+                _MAGIC_CODE_URL,
+                status=200,
+                payload={"link": "https://disk.yandex.ru/auth/magic/code/"},
+                headers=_JSON_CT,
+            )
+            with pytest.raises(AuthFailedError, match="allow-list"):
+                await flow.get_qr()
+
 
 # ------------------------------------------------------------------ #
 # QR status check

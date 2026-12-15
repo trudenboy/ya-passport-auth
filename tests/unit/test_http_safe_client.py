@@ -86,6 +86,33 @@ class TestAllowedHost:
             )
             await client.get_json("https://evil.example.com/x")
 
+    async def test_non_default_https_port_raises(self, client: SafeHttpClient) -> None:
+        with pytest.raises(UnexpectedHostError, match="non-default HTTPS port"):
+            await client.get_json("https://passport.yandex.ru:8443/test")
+
+    async def test_explicit_default_https_port_passes(self, client: SafeHttpClient) -> None:
+        url = "https://passport.yandex.ru:443/test"
+        with aioresponses() as mocked:
+            mocked.get(url, status=200, payload={"ok": True}, headers=_JSON_HEADERS)
+            result = await client.get_json(url)
+        assert result == {"ok": True}
+
+    async def test_extra_allowed_hosts_permits_host(
+        self,
+        session: aiohttp.ClientSession,
+        limiter: AsyncMinDelayLimiter,
+    ) -> None:
+        cfg = ClientConfig(
+            min_request_interval_seconds=0.001,
+            extra_allowed_hosts=frozenset({"custom.yandex.ru"}),
+        )
+        custom_client = SafeHttpClient(session=session, config=cfg, limiter=limiter)
+        url = "https://custom.yandex.ru/test"
+        with aioresponses() as mocked:
+            mocked.get(url, status=200, payload={"ok": True}, headers=_JSON_HEADERS)
+            result = await custom_client.get_json(url)
+        assert result == {"ok": True}
+
     async def test_redirects_disabled(self, client: SafeHttpClient) -> None:
         """Even a 302 to an allowed host is rejected — the library
         never follows redirects."""
@@ -436,3 +463,44 @@ class TestFollowRedirects:
     async def test_disallowed_initial_host_raises(self, client: SafeHttpClient) -> None:
         with pytest.raises(UnexpectedHostError):
             await client.get_text_follow_redirects("https://evil.example.com/x")
+
+    async def test_redirect_to_non_default_port_raises(self, client: SafeHttpClient) -> None:
+        with aioresponses() as m:
+            m.get(
+                _OK_URL,
+                status=302,
+                headers={"Location": "https://yandex.ru:8443/x"},
+            )
+            with pytest.raises(UnexpectedHostError, match="non-default HTTPS port"):
+                await client.get_text_follow_redirects(_OK_URL)
+
+    async def test_redirect_via_regional_sso_wildcard_passes(
+        self,
+        client: SafeHttpClient,
+    ) -> None:
+        hop = "https://sso2.passport.yandex.kz/push"
+        landing = "https://yandex.kz/"
+        with aioresponses() as m:
+            m.get(_OK_URL, status=302, headers={"Location": hop})
+            m.get(hop, status=302, headers={"Location": landing})
+            m.get(landing, status=200, body="<html>kz</html>", headers=_HTML_HEADERS)
+            result = await client.get_text_follow_redirects(_OK_URL)
+        assert "kz" in result
+
+    @pytest.mark.parametrize(
+        "target",
+        [
+            "https://disk.yandex.ru/",
+            "https://evil.yandex.net/",
+            "https://passport.yandex.ru@evil.com/",
+        ],
+    )
+    async def test_redirect_to_disallowed_yandex_or_userinfo_spoof_raises(
+        self,
+        client: SafeHttpClient,
+        target: str,
+    ) -> None:
+        with aioresponses() as m:
+            m.get(_OK_URL, status=302, headers={"Location": target})
+            with pytest.raises(UnexpectedHostError):
+                await client.get_text_follow_redirects(_OK_URL)

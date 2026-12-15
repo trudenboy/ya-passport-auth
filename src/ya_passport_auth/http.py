@@ -43,6 +43,7 @@ _log = get_logger("http")
 
 JSON_MAX_BYTES: Final = 1 * 1024 * 1024
 HTML_MAX_BYTES: Final = 2 * 1024 * 1024
+_HTTPS_PORT: Final = 443
 
 _JSON_CONTENT_TYPES: Final = frozenset(
     {"application/json", "application/x-javascript", "text/json"},
@@ -373,8 +374,13 @@ class SafeHttpClient:
                 f"non-HTTPS scheme {parsed.scheme!r} is not allowed",
                 endpoint=url,
             )
+        if parsed.port not in (None, _HTTPS_PORT):
+            raise UnexpectedHostError(
+                f"non-default HTTPS port {parsed.port!r} is not allowed",
+                endpoint=url,
+            )
         host = parsed.host
-        if host is None or host not in self._config.allowed_hosts:
+        if host is None or not self._config.is_host_allowed(host):
             raise UnexpectedHostError(
                 f"host {host!r} is not in the allow-list",
                 endpoint=url,

@@ -15,8 +15,10 @@ from __future__ import annotations
 from dataclasses import FrozenInstanceError
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
-from ya_passport_auth.config import ClientConfig
+from ya_passport_auth.config import DEFAULT_ALLOWED_HOSTS, ClientConfig
 
 
 class TestDefaults:
@@ -127,3 +129,145 @@ class TestPinnedFingerprints:
         # it so the caller is explicit.
         with pytest.raises(ValueError, match="pinned_fingerprints"):
             ClientConfig(pinned_fingerprints=frozenset())
+
+
+class TestHostAllowList:
+    def test_default_allowed_hosts_backward_compat_and_regional(self) -> None:
+        expected = {
+            "passport.yandex.ru",
+            "sso.passport.yandex.ru",
+            "oauth.mobile.yandex.net",
+            "mobileproxy.passport.yandex.net",
+            "ya.ru",
+            "www.ya.ru",
+            "sso.ya.ru",
+            "passport.ya.ru",
+            "id.ya.ru",
+            "*.passport.ya.ru",
+            "*.sso.ya.ru",
+            "quasar.yandex.ru",
+            "quasar.yandex.net",
+            "iot.quasar.yandex.ru",
+            "yandex.kz",
+            "www.yandex.kz",
+            "passport.yandex.kz",
+            "sso.yandex.kz",
+            "id.yandex.kz",
+            "oauth.yandex.kz",
+            "yandex.com",
+            "passport.yandex.com",
+            "yandex.by",
+            "yandex.uz",
+            "yandex.com.tr",
+            "yandex.co.il",
+            "*.passport.yandex.ru",
+            "*.passport.yandex.kz",
+            "*.sso.yandex.ru",
+        }
+        assert expected <= DEFAULT_ALLOWED_HOSTS
+        assert "*.yandex.net" not in DEFAULT_ALLOWED_HOSTS
+        assert "*.yandex.ru" not in DEFAULT_ALLOWED_HOSTS
+
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "passport.yandex.ru",
+            "PASSPORT.YANDEX.RU",
+            "sso.passport.yandex.ru",
+            "sso2.passport.yandex.ru",
+            "auth.passport.yandex.kz",
+            "a.b.passport.yandex.com",
+            "edge.sso.ya.ru",
+            "yandex.com.tr",
+            "passport.yandex.co.il",
+            "sso.yandex.by",
+            "id.yandex.uz",
+        ],
+    )
+    def test_is_host_allowed_accepts_valid_hosts(self, host: str) -> None:
+        cfg = ClientConfig()
+        assert cfg.is_host_allowed(host) is True
+
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "",
+            "evilyandex.ru",
+            "evilpassport.yandex.ru",
+            "passport.yandex.ru.evil.com",
+            "passport.yandex.ru.",
+            ".passport.yandex.ru",
+            "a..b.passport.yandex.ru",
+            "disk.yandex.ru",
+            "translate.yandex.ru",
+            "forms.yandex.ru",
+            "evil.yandex.net",
+            "dzen.ru",
+            "xn--pssport-80a.yandex.ru",
+            "a" * 250 + ".yandex.ru",
+            "passport.yandex.ru:443",
+            "passport.yandex.ru/path",
+        ],
+    )
+    def test_is_host_allowed_rejects_disallowed_or_malformed(self, host: str) -> None:
+        cfg = ClientConfig()
+        assert cfg.is_host_allowed(host) is False
+
+    def test_custom_allowed_hosts_does_not_leak_defaults(self) -> None:
+        cfg = ClientConfig(allowed_hosts=frozenset({"passport.yandex.ru"}))
+        assert cfg.is_host_allowed("passport.yandex.ru") is True
+        assert cfg.is_host_allowed("sso.passport.yandex.ru") is False
+        assert cfg.is_host_allowed("yandex.ru") is False
+        assert cfg.is_host_allowed("ya.ru") is False
+
+    def test_wildcard_only_does_not_match_bare_base_domain(self) -> None:
+        cfg = ClientConfig(allowed_hosts=frozenset({"*.passport.yandex.ru"}))
+        assert cfg.is_host_allowed("sso.passport.yandex.ru") is True
+        assert cfg.is_host_allowed("passport.yandex.ru") is False
+
+    def test_extra_allowed_hosts_extends_defaults(self) -> None:
+        cfg = ClientConfig(
+            extra_allowed_hosts=frozenset({"custom.yandex.ru", "*.auth.example.com"}),
+        )
+        assert cfg.is_host_allowed("passport.yandex.ru") is True
+        assert cfg.is_host_allowed("custom.yandex.ru") is True
+        assert cfg.is_host_allowed("login.auth.example.com") is True
+        assert cfg.is_host_allowed("auth.example.com") is False
+
+    @pytest.mark.parametrize(
+        "bad_entry",
+        [
+            "",
+            "Passport.yandex.ru",
+            "https://passport.yandex.ru",
+            "passport.yandex.ru:443",
+            "passport.yandex.ru/x",
+            "passport.yandex.ru.",
+            ".passport.yandex.ru",
+            "localhost",
+            "ru",
+            "*.ru",
+            "*.com",
+            "*.com.tr",
+            "*.co.il",
+            "*",
+            "*.*",
+            "*.*.yandex.ru",
+            "sso.*.yandex.ru",
+            "bad_host.yandex.ru",
+            "bad host.yandex.ru",
+            f"{'a' * 64}.yandex.ru",
+            "a." * 127 + "ru",
+        ],
+    )
+    def test_rejects_invalid_host_entries(self, bad_entry: str) -> None:
+        with pytest.raises(ValueError, match="allowed_hosts"):
+            ClientConfig(allowed_hosts=frozenset({bad_entry}))
+        with pytest.raises(ValueError, match="extra_allowed_hosts"):
+            ClientConfig(extra_allowed_hosts=frozenset({bad_entry}))
+
+    @given(st.text())
+    def test_fuzz_never_matches_arbitrary_suffix_or_trailing_dot(self, s: str) -> None:
+        cfg = ClientConfig()
+        assert cfg.is_host_allowed(f"{s}.evil.com") is False
+        assert cfg.is_host_allowed(f"{s}.") is False
