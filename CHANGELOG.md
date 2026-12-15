@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-15
+
+### Added
+
+- `ClientConfig.is_host_allowed(host)` for unified, DNS-label-boundary host
+  matching across `SafeHttpClient` and `QrLoginFlow`, supporting exact hosts
+  and leading-wildcard patterns (`*.example.com`).
+- `ClientConfig.extra_allowed_hosts` to append custom allowed hosts or
+  wildcard patterns without overriding `DEFAULT_ALLOWED_HOSTS`.
+
+### Changed
+
+- Generalized `DEFAULT_ALLOWED_HOSTS` to cover official regional Yandex
+  domains (`yandex.com`, `yandex.kz`, `yandex.by`, `yandex.uz`,
+  `yandex.com.tr`, `yandex.az`, `yandex.co.il`, `yandex.com.am`,
+  `yandex.com.ge`, `yandex.kg`, `yandex.md`, `yandex.tj`, `yandex.tm`),
+  the `ya.ru` SSO/ID family, and scoped `*.passport.<domain>` /
+  `*.sso.<domain>` auth subtrees while keeping `.yandex.net` strictly exact.
+
+### Security
+
+- `SafeHttpClient._check_host()` and `QrLoginFlow._validate_link()` now
+  reject non-default HTTPS ports (anything other than port 443).
+- `ClientConfig` validates all entries in `allowed_hosts` and
+  `extra_allowed_hosts`, rejecting malformed hostnames, bare TLD wildcards,
+  and multi-label public suffix wildcards.
+
 ## [2.2.1] - 2026-12-15
 
 ### Fixed
