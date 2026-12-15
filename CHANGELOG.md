@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-15
+
+### Fixed
+
+- Allow `sso.passport.yandex.ru` in `DEFAULT_ALLOWED_HOSTS` so
+  `refresh_passport_cookies()` succeeds when Yandex Passport routes the
+  `/auth/session/` redirect chain through the SSO host.
+
+### Security
+
+- Raised the `aiohttp` minimum version to `>=3.14.4,<4` (locking `3.14.5`) to
+  address upstream vulnerabilities in `3.14.3`, and updated vulnerable
+  transitive dependencies in `uv.lock` (`certifi`, `filelock`, `msgpack`,
+  `virtualenv`).
+
 ## [2.2.0] - 2026-10-06
 
 ### Changed
