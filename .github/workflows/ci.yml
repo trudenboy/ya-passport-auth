@@ -150,7 +150,14 @@ jobs:
       - name: Install dev dependencies
         run: uv sync --frozen --extra dev
       - name: pip-audit
-        run: uv run pip-audit
+        # orjson is a transitive dependency of music-assistant-models (not imported
+        # by ya-passport-auth) with no upstream fixed release yet (through 3.13.0).
+        # Remove these ignores once a fixed orjson version is released on PyPI.
+        run: >-
+          uv run pip-audit
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
 
   gitleaks:
     name: Gitleaks (PR diff)
