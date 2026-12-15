@@ -72,6 +72,37 @@ class TestRefreshCookies:
             )
             await refresher.refresh(SecretStr(_TEST_X_TOKEN))
 
+    async def test_success_via_sso_redirect(self, refresher: PassportSessionRefresher) -> None:
+        """Passport may route the session step through sso.passport.yandex.ru."""
+        with aioresponses() as m:
+            m.post(
+                _AUTH_URL,
+                status=200,
+                payload={
+                    "status": "ok",
+                    "passport_host": "https://passport.yandex.ru",
+                    "track_id": "test-track-id",
+                },
+                headers=_JSON_CT,
+            )
+            m.get(
+                _SESSION_URL_WITH_TRACK,
+                status=302,
+                headers={**_HTML_CT, "Location": "https://sso.passport.yandex.ru/"},
+            )
+            m.get(
+                "https://sso.passport.yandex.ru/",
+                status=302,
+                headers={**_HTML_CT, "Location": "https://www.yandex.ru/"},
+            )
+            m.get(
+                "https://www.yandex.ru/",
+                status=200,
+                body="<html>ok</html>",
+                headers=_HTML_CT,
+            )
+            await refresher.refresh(SecretStr(_TEST_X_TOKEN))
+
     async def test_success_no_redirect(self, refresher: PassportSessionRefresher) -> None:
         """Session endpoint may respond with 200 directly."""
         with aioresponses() as m:
