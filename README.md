@@ -265,6 +265,8 @@ YaPassportError
 - [ma-provider-yandex-music](https://github.com/trudenboy/ma-provider-yandex-music) — Music Assistant provider for Yandex Music
 - [ma-provider-yandex-ynison](https://github.com/trudenboy/ma-provider-yandex-ynison) — Music Assistant provider for Yandex Ynison (Spotify Connect analog)
 - [ma-provider-yandex-station](https://github.com/trudenboy/ma-provider-yandex-station) — Music Assistant provider for Yandex Station
+- [ma-provider-yandex-smarthome](https://github.com/trudenboy/ma-provider-yandex-smarthome) — Music Assistant provider for Yandex Smart Home
+- [ma-provider-yandex-alice](https://github.com/trudenboy/ma-provider-yandex-alice) — Music Assistant provider for Yandex Alice
 
 ## Security disclaimer
 
